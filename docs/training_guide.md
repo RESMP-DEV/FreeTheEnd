@@ -48,18 +48,9 @@ The simulator uses Vulkan compute shaders. Supported configurations:
 
 The per-tick simulation is lightweight (~1300 lines of shader logic, no rendering). Build with `-DCPU_ONLY=ON` for CI pipelines and development without GPU access (see [CPU-Only Build](#cpu-only-build-no-vulkan-required) below).
 
-**Estimated CPU throughput:**
+**Note:** The CPU fallback mode (`-DCPU_ONLY=ON`) is for CI/development only and returns mock observations. It does not run the actual simulation. For real training, use the GPU backend.
 
-| CPU | Cores | Est. throughput |
-|-----|-------|-----------------|
-| Apple M1 | 4P | ~1-2M steps/sec |
-| Apple M2 | 4P | ~2-3M steps/sec |
-| Ryzen 5 5600 | 6 | ~2-4M steps/sec |
-| Ryzen 7 7700 | 8 | ~4-6M steps/sec |
-
-For comparison, MineRL achieves ~60 steps/sec. Even a modest CPU is **30,000-100,000× faster** than MineRL.
-
-At small environment counts (16-64), CPU can match GPU performance since shader dispatch overhead dominates. GPU pulls ahead at 256+ environments.
+For comparison, MineRL achieves ~60 steps/sec. The GPU backend is **4,000-10,000× faster** than MineRL.
 
 ### Throughput by Hardware
 
@@ -195,6 +186,9 @@ export VK_ICD_FILENAMES=/opt/homebrew/etc/vulkan/icd.d/MoltenVK_icd.json
 
 # Run core tests
 uv run pytest tests/test_discrete_actions.py -v
+
+# Run fallback tests (no C++ extension required)
+uv run pytest tests/test_fallback.py tests/test_determinism.py tests/test_constants.py -v
 
 # Run full test suite
 uv run pytest tests/ -v --ignore=tests/test_backend_integration.py
@@ -576,7 +570,9 @@ def main():
     env = VecDragonFightEnv(num_envs=NUM_ENVS)
 
     # Initialize policy (your RL algorithm here)
-    policy = create_policy(obs_dim=48, action_dim=17)
+    # Use constants for dimensions: OBSERVATION_SIZE=48, ACTION_SIZE=17
+    from minecraft_sim.constants import OBSERVATION_SIZE, ACTION_SIZE
+    policy = create_policy(obs_dim=OBSERVATION_SIZE, action_dim=ACTION_SIZE)
 
     total_steps = 0
     for epoch in range(TOTAL_EPOCHS):
@@ -1078,7 +1074,23 @@ if np.isnan(obs).any():
 - Reduce learning rate: `lr=1e-4`
 - Increase batch size: `batch_size=4096`
 - Check reward scaling: rewards should be in range [-10, 10]
-- Verify environment is deterministic: set seeds
+- Verify environment is deterministic: use `env.reset(seed=42)` for reproducible results
+
+**Problem: Non-deterministic results across runs**
+
+**Solution:**
+```python
+# Set seeds at all levels for reproducibility
+import numpy as np
+np.random.seed(42)
+
+# Use explicit seed in reset()
+obs = env.reset(seed=42)
+
+# For SB3, also use set_random_seed
+from stable_baselines3.common.utils import set_random_seed
+set_random_seed(42)
+```
 
 **Problem: OOM (Out of Memory)**
 
@@ -1324,9 +1336,10 @@ def benchmark_policy(model, env, num_episodes=100):
 
 ```python
 import torch
+from minecraft_sim.constants import OBSERVATION_SIZE
 
 # Export to ONNX for deployment
-dummy_input = torch.randn(1, 48)
+dummy_input = torch.randn(1, OBSERVATION_SIZE)  # (1, 48)
 torch.onnx.export(
     policy_net,
     dummy_input,
@@ -1373,15 +1386,19 @@ env.close()
 
 ```python
 from minecraft_sim import DragonFightEnv, VecDragonFightEnv, SB3VecDragonFightEnv
+from minecraft_sim.constants import OBSERVATION_SIZE, ACTION_SIZE
+
+# Dimension constants (single source of truth)
+print(f"Observation: {OBSERVATION_SIZE}, Actions: {ACTION_SIZE}")  # 48, 17
 
 # Single environment
 env = DragonFightEnv()
-obs, info = env.reset()
+obs, info = env.reset(seed=42)  # Deterministic reset
 obs, reward, terminated, truncated, info = env.step(action)
 
 # Vectorized (custom training)
 env = VecDragonFightEnv(num_envs=64)
-obs = env.reset()  # (64, 48)
+obs = env.reset(seed=42)  # (64, 48), deterministic
 obs, rewards, dones, infos = env.step(actions)
 
 # Vectorized (SB3 compatible)
@@ -1413,19 +1430,26 @@ env = SB3VecDragonFightEnv(num_envs=64)
 
 ### Observation Layout
 
+The 48-dimensional observation vector (from `minecraft_sim.constants.OBSERVATION_SIZE`):
+
 | Index | Field | Range | Description |
 |-------|-------|-------|-------------|
-| 0-2 | player_pos | [0, 1] | XYZ position (scaled) |
-| 3-5 | player_vel | [0, 1] | XYZ velocity |
-| 6 | player_yaw | [0, 1] | Horizontal look angle |
-| 7 | player_pitch | [0, 1] | Vertical look angle |
-| 8 | player_health | [0, 1] | Health (0-20 HP) |
-| 16 | dragon_health | [0, 1] | Dragon HP (0-200) |
-| 17-19 | dragon_pos | [0, 1] | Dragon XYZ position |
-| 24 | dragon_phase | [0, 1] | AI phase (0-6) |
-| 25 | dragon_dist | [0, 1] | Distance to dragon |
-| 28 | can_hit | 0/1 | Attack will connect |
-| 32 | crystal_count | [0, 1] | Crystals remaining |
+| 0-2 | position | [0, 1] | XYZ position (scaled) |
+| 3-5 | velocity | [0, 1] | XYZ velocity |
+| 6-7 | yaw, pitch | [0, 1] | Look direction |
+| 8-10 | health, hunger, saturation | [0, 1] | Player vitals |
+| 11-14 | flags | 0/1 | on_ground, in_water, in_lava, sprinting |
+| 15 | dimension | [0, 1] | 0=overworld, 1=nether, 2=end |
+| 16-19 | nearest_mob | [0, 1] | type, distance, dx, dz |
+| 20-23 | dragon_state | [0, 1] | health, phase, distance, angle |
+| 24-27 | goal_info | [0, 1] | distance, dx, dz, type |
+| 28-31 | inventory | [0, 1] | Summary of key items |
+| 32-35 | crystal_info | [0, 1] | remaining, nearest_dist, dx, dz |
+| 36-39 | portal_info | [0, 1] | nearest_dist, angle, type, cooldown |
+| 40-43 | combat_info | [0, 1] | damage_cooldown, can_attack, target_in_range, angle |
+| 44-47 | reserved | [0, 1] | Reserved for expansion |
+
+See `minecraft_sim.constants` for authoritative dimension values.
 
 ### Useful Commands
 
@@ -1435,8 +1459,14 @@ cd cpp/build
 cmake --build . --target mc189_core
 cp mc189_core.cpython-*-darwin.so ../../python/minecraft_sim/
 
-# Run tests
+# Run tests (with C++ extension)
 uv run pytest tests/test_discrete_actions.py -v
+
+# Run fallback tests (no C++ required, catches dimension mismatches)
+PYTHONPATH=python uv run pytest tests/test_fallback.py tests/test_constants.py -v
+
+# Run determinism tests (verifies seed propagation)
+PYTHONPATH=python uv run pytest tests/test_determinism.py -v
 
 # Run training
 PYTHONPATH=python uv run python examples/train_ppo.py
@@ -1446,4 +1476,7 @@ tensorboard --logdir=runs
 
 # Benchmark
 PYTHONPATH=python uv run python examples/quick_run.py
+
+# Check for hardcoded dimensions (pre-commit hook)
+python scripts/check_hardcoded_dims.py python/
 ```

@@ -8,6 +8,8 @@ This tutorial provides a deep dive into the observation space, action space, rew
 
 The simulator provides three observation formats depending on the environment type: a compact 48-float GPU observation from the C++ backend (used by `DragonFightEnv`), a 256-float compact format for full speedrun training, and a rich 4,268-float format with voxel grids. Understanding the tradeoffs between them is essential for designing effective policy networks.
 
+**Note:** The layouts below document the raw C++ backend formats. For the canonical Python-side constants (used in training scripts), see `minecraft_sim.constants` which provides `OBSERVATION_SIZE`, `ACTION_SIZE`, and `PROGRESS_OBSERVATION_SIZE`.
+
 ### 1.1 The 48-Float GPU Observation (DragonFightEnv)
 
 This is the raw observation produced by the Vulkan compute shaders for the dragon fight, structured into three 16-float regions. All values are normalized to [0, 1]:

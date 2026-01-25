@@ -465,18 +465,24 @@ Later stages have higher completion bonuses to maintain gradient signal despite 
 
 ### Current (48 floats)
 
+See `minecraft_sim.constants` for authoritative layout:
+
 | Index | Field | Range | Description |
 |-------|-------|-------|-------------|
-| 0-2 | player_pos | 0-1 | Position / 1000 |
-| 3-5 | player_vel | 0-1 | Velocity (clamped) |
-| 6 | yaw | 0-1 | yaw / 360 |
-| 7 | pitch | 0-1 | (pitch + 90) / 180 |
-| 8 | health | 0-1 | health / 20 |
-| 9 | hunger | 0-1 | hunger / 20 |
-| 10-15 | flags | 0-1 | Boolean flags |
-| 16-23 | dragon | 0-1 | Dragon state |
-| 24-31 | combat | 0-1 | Combat info |
-| 32-47 | misc | 0-1 | Crystals, etc |
+| 0-2 | position | 0-1 | XYZ position (scaled) |
+| 3-5 | velocity | 0-1 | XYZ velocity |
+| 6-7 | yaw, pitch | 0-1 | Look direction |
+| 8-10 | health, hunger, saturation | 0-1 | Player vitals |
+| 11-14 | flags | 0-1 | on_ground, in_water, in_lava, sprinting |
+| 15 | dimension | 0-1 | 0=overworld, 1=nether, 2=end |
+| 16-19 | nearest_mob | 0-1 | type, distance, dx, dz |
+| 20-23 | dragon_state | 0-1 | health, phase, distance, angle |
+| 24-27 | goal_info | 0-1 | distance, dx, dz, type |
+| 28-31 | inventory | 0-1 | Summary of key items |
+| 32-35 | crystal_info | 0-1 | remaining, nearest_dist, dx, dz |
+| 36-39 | portal_info | 0-1 | nearest_dist, angle, type, cooldown |
+| 40-43 | combat_info | 0-1 | damage_cooldown, can_attack, target_in_range, angle |
+| 44-47 | reserved | 0-1 | Reserved for expansion |
 
 ### Target (Extended for full speedrun)
 

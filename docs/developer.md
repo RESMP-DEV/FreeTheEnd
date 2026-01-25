@@ -160,23 +160,24 @@ print(f"Throughput: {64 * 10000 / elapsed:,.0f} steps/sec")
 
 ## Observation Space
 
-48-dimensional float32 vector normalized to [0, 1]:
+48-dimensional float32 vector normalized to [0, 1]. See `minecraft_sim.constants` for the authoritative layout:
 
 | Index | Field | Description |
 |-------|-------|-------------|
-| 0-2 | `player_x/y/z` | Player position (scaled) |
-| 3-5 | `player_vel_x/y/z` | Player velocity |
-| 6 | `player_yaw` | Horizontal look angle (0-1 → -180°-180°) |
-| 7 | `player_pitch` | Vertical look angle (0-1 → -90°-90°) |
-| 8 | `player_health` | Player health (0-1 → 0-20 HP) |
-| 9 | `player_armor` | Armor points (0-1 → 0-20) |
-| 10 | `player_on_ground` | Ground contact flag |
-| 16 | `dragon_health` | Dragon health (0-1 → 0-200 HP) |
-| 17-19 | `dragon_x/y/z` | Dragon position |
-| 24 | `dragon_phase` | AI phase (0-6) |
-| 25 | `dragon_distance` | Distance to dragon (scaled) |
-| 28 | `can_hit` | Whether attack will connect |
-| 32 | `crystal_count` | Healing crystals remaining |
+| 0-2 | `position` | XYZ position (scaled) |
+| 3-5 | `velocity` | XYZ velocity |
+| 6-7 | `yaw, pitch` | Look direction |
+| 8-10 | `health, hunger, saturation` | Player vitals |
+| 11-14 | `flags` | on_ground, in_water, in_lava, sprinting |
+| 15 | `dimension` | 0=overworld, 1=nether, 2=end |
+| 16-19 | `nearest_mob` | type, distance, dx, dz |
+| 20-23 | `dragon_state` | health, phase, distance, angle |
+| 24-27 | `goal_info` | distance, dx, dz, type |
+| 28-31 | `inventory` | Summary of key items |
+| 32-35 | `crystal_info` | remaining, nearest_dist, dx, dz |
+| 36-39 | `portal_info` | nearest_dist, angle, type, cooldown |
+| 40-43 | `combat_info` | damage_cooldown, can_attack, target_in_range, angle |
+| 44-47 | `reserved` | Reserved for expansion |
 
 ## Action Space
 
@@ -430,16 +431,7 @@ cfg.use_cpu = True
 sim = mc189_core.MC189Simulator(cfg)
 ```
 
-The per-tick simulation is lightweight (~1300 lines of shader logic, no rendering). Estimated CPU throughput:
-
-| CPU | Cores | Est. throughput |
-|-----|-------|-----------------|
-| Apple M1 | 4P | ~1-2M steps/sec |
-| Apple M2 | 4P | ~2-3M steps/sec |
-| Ryzen 5 5600 | 6 | ~2-4M steps/sec |
-| Ryzen 7 7700 | 8 | ~4-6M steps/sec |
-
-Even a modest CPU is **30,000-100,000× faster** than MineRL. At small environment counts (16-64), CPU can match GPU since shader dispatch overhead dominates.
+**Note:** The CPU backend (`use_cpu = True`) is not yet implemented. The current CPU fallback mode is for CI/testing only and returns mock observations. Real simulation requires the GPU backend.
 
 ## API Reference
 

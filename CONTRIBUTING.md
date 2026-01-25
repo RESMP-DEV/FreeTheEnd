@@ -36,6 +36,23 @@ uv run pytest tests/ -v
 - C++: Follow existing style in `cpp/src/`
 - Shaders: GLSL with consistent naming
 
+## Code Quality
+
+**Pre-commit hooks:**
+```bash
+pip install pre-commit
+pre-commit install
+pre-commit run --all-files
+```
+
+**Dimension constants:** Always use `minecraft_sim.constants` instead of hardcoded values:
+```python
+from minecraft_sim.constants import OBSERVATION_SIZE, ACTION_SIZE
+# OBSERVATION_SIZE = 48, ACTION_SIZE = 17
+```
+
+The `check_hardcoded_dims.py` pre-commit hook flags hardcoded dimension values.
+
 ## What to Contribute
 
 **Good first issues:**

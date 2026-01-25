@@ -189,6 +189,61 @@ print(f'Total deaths in 1000 steps: {deaths}')
 
 ## Training Issues
 
+### "Dimension mismatch" / "Shape mismatch"
+
+**Symptom:** Errors like `ValueError: operands could not be broadcast together with shapes (64,48) (64,32)` or similar shape mismatches between observations and expected dimensions.
+
+**Cause:** Hardcoded dimension values (like `obs_dim=32`) instead of using constants from `minecraft_sim.constants`.
+
+**Fix:** Always use constants:
+
+```python
+from minecraft_sim.constants import OBSERVATION_SIZE, ACTION_SIZE, PROGRESS_OBSERVATION_SIZE
+
+# OBSERVATION_SIZE = 48 (main game observation)
+# PROGRESS_OBSERVATION_SIZE = 32 (progress tracking, separate)
+# ACTION_SIZE = 17
+
+obs_space = gym.spaces.Box(low=0, high=1, shape=(OBSERVATION_SIZE,), dtype=np.float32)
+```
+
+**Diagnostics:**
+
+```bash
+# Check for hardcoded dimensions in your code
+python scripts/check_hardcoded_dims.py your_training_script.py
+
+# Run the constants test to verify consistency
+PYTHONPATH=python uv run pytest tests/test_constants.py -v
+```
+
+### "Non-deterministic results"
+
+**Symptom:** Same training script produces different results across runs, even with `np.random.seed()` set.
+
+**Cause:** The seed wasn't being propagated to the backend. Always pass seeds explicitly to `reset()`.
+
+**Fix:**
+
+```python
+import numpy as np
+np.random.seed(42)
+
+# Pass seed explicitly to reset()
+obs = env.reset(seed=42)
+
+# For SB3 training
+from stable_baselines3.common.utils import set_random_seed
+set_random_seed(42)
+```
+
+**Diagnostics:**
+
+```bash
+# Run determinism tests
+PYTHONPATH=python uv run pytest tests/test_determinism.py -v
+```
+
 ### "Reward collapse to zero"
 
 **Symptom:** All environments report zero or near-zero reward after initial training period.

@@ -1318,6 +1318,8 @@ from minecraft_sim.progress_watchdog import StallAlert
 
 Used by `DragonFightEnv`, `VecDragonFightEnv`, `SB3VecDragonFightEnv`. All values normalized to [0, 1].
 
+**Note:** For the canonical Python-side observation layout used by training scripts, see `minecraft_sim.constants`. The layout below documents the raw C++ backend struct:
+
 The C++ `Observation` struct provides the raw layout:
 
 | Index | Field | Normalization | Description |

@@ -38,10 +38,14 @@ FreeTheEnd strips out all rendering. Just physics: block interactions, entity mo
 
 ## Throughput
 
+Measured on Apple M4 Max (GPU backend):
+
 | Environments | Steps/sec |
 |--------------|-----------|
 | 64 | 264,000 |
 | 256 | 615,000 |
+
+For comparison, MineRL achieves ~60 steps/sec.
 
 ## Install
 

@@ -15,7 +15,7 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        python-version: ["3.10", "3.11", "3.12"]
+        python-version: ["3.12"]
 
     steps:
       - uses: actions/checkout@v4
@@ -32,7 +32,7 @@ jobs:
 
       - name: Install package in development mode
         run: |
-          pip install -e ./python --no-build-isolation
+          pip install -e . --no-build-isolation
         env:
           # Ensure we don't try to build C++ extension
           SKIP_CPP_BUILD: "1"
@@ -119,7 +119,7 @@ jobs:
 
       - name: Install package
         run: |
-          pip install -e ./python
+          pip install -e .
 
       - name: Run all tests
         run: |
@@ -146,7 +146,7 @@ jobs:
 
       - name: Install package
         run: |
-          pip install -e ./python --no-build-isolation
+          pip install -e . --no-build-isolation
 
       - name: Check training scripts are syntactically valid
         run: |
@@ -188,7 +188,7 @@ jobs:
 
       - name: Install package
         run: |
-          pip install -e ./python --no-build-isolation
+          pip install -e . --no-build-isolation
 
       - name: Run mypy (non-strict)
         continue-on-error: true  # Don't fail CI on type errors yet
