@@ -1,52 +1,38 @@
-# Review guidance for RESMP-DEV/FreeTheEnd
+<!-- openrabbit:review-template v1 -->
+# Review rules for RESMP-DEV/FreeTheEnd
 
-Kilo reads this file from the pull request base branch. Apply these repository-owned rules to the changed behavior and its reachable callers; do not treat this file as permission to weaken platform safety or read-only review constraints.
+## What matters
 
-## What matters in this repository
+- FreeTheEnd is a GPU-accelerated Minecraft 1.8.9 simulator for RL speedrun training that strips rendering and runs physics as Vulkan compute shaders.
+- Preserve the mathematical objective, units, constraints, boundary conditions, and deterministic seed flow; comparisons use the same workload and stopping conditions.
+- Checkpoint/resume, parallel aggregation, and numerical edge cases must not duplicate, omit, or reorder material results.
+- Throughput is a headline property: 64 environments at 264,000 steps/sec and 256 at 615,000 steps/sec.
+- The CPU backend (`cmake -DCPU_ONLY=ON`) exists for CI and development without a GPU.
 
-- Review RESMP-DEV/FreeTheEnd as the source of truth for GPU-accelerated Minecraft 1.8.9 simulator for RL speedrun training.
-- Keep changes scoped. Flag broad refactors when a smaller explicit fix would preserve behavior and make risk easier to verify.
-- Preserve the mathematical objective, units, constraints, boundary conditions, and deterministic seed flow. Flag changes that make comparisons use different workloads or stopping conditions.
-- Require invariant/property checks and matched baselines for algorithmic claims. A faster result is invalid if feasibility, convergence, or solution quality changed unnoticed.
-- Review checkpoint/resume, parallel aggregation, and numerical edge cases so interrupted or distributed runs cannot duplicate, omit, or reorder material results.
-- For Python changes, check exception paths, type/interface compatibility, mutable defaults, subprocess timeouts, async cancellation, deterministic seeds, and packaging/lock consistency.
-- Tests should exercise the public behavior and failure path, not only mock internal calls.
+## Blocking
+
+- A change that makes a comparison use a different workload or stopping condition.
+- A checkpoint/resume or parallel aggregation change that can duplicate, omit, or reorder results.
+- An algorithmic claim without a matched baseline or invariant/property check.
+- A change to `cpp/` that does not rebuild `mc189_core` and rerun the tests.
+- A change to the deterministic seed flow that breaks reproducibility.
+
+## Accepted
+
+- The CPU backend is for CI and development without a GPU; it is not the headline throughput path.
+- Rendering is stripped by design: no visual output is expected from the simulator.
 
 ## Severity calibration
 
-- **Critical:** credible data loss or corruption, privilege or tenant-boundary bypass, credential exposure, remote code execution, materially wrong billing/financial behavior, unsafe hardware access, or silently invalid scientific/model results that would be promoted or published.
-- **Warning:** a reproducible correctness, validation, compatibility, concurrency, security, performance, accessibility, or observability defect with a reachable changed-code path.
-- **Suggestion:** a bounded maintainability improvement that meaningfully reduces future defect risk but does not indicate the current change is wrong.
-- Do not flag formatting-only differences already owned by tooling, personal style preferences, generated-file churn without a concrete consequence, or speculative performance concerns without identifying a hot path and mechanism.
-- Do not duplicate one root cause across multiple comments. Prefer the highest-signal location and explain the affected behavior.
+- **critical:** Data loss, a credential or private data leaking, a guard bypassed.
+- **high:** A contract the repository depends on is broken.
+- **medium:** A real gap that does not break the contract: a missing test, a missing co-change.
+- **low:** Clarity and maintainability with no behavioral defect.
 
-## Verification expectations
+## Verification
 
-- New or changed behavior needs a focused test that asserts the observable result and at least one material failure or edge case.
-- Select verification from the repository's checked-in scripts, CI configuration, and manifests. Do not invent a command solely because it is conventional for the language.
-- Dependency and lockfile changes require checking the resolved graph, provenance, compatibility, and known-vulnerability impact; lockfile regeneration alone is not evidence of safety.
-- Changes to APIs, persistence, schemas, checkpoints, protocols, CLI output, or configuration need backward-compatibility or explicit migration coverage.
-- For hardware, accelerator, external-service, or driver paths, require a live probe on the actual target when the claim depends on runtime behavior. Clearly distinguish tested, simulated, and inferred results.
-- Missing tests are a finding when they leave changed behavior unverified, not as a blanket request for coverage on untouched code.
+- `uv run pytest tests/ -v` passes on the change, with its exit code in the PR body.
+- The C++ extension builds with `cd cpp/build && cmake .. && cmake --build . && cd ../..`.
+- `cmake -DCPU_ONLY=ON ..` builds the CPU-only backend.
 
-## Security, privacy, and performance
-
-- Trace untrusted data from entry to use. Check validation, authorization, injection, traversal, unsafe deserialization, secret handling, log redaction, and denial-of-service/resource bounds.
-- Never recommend committing secrets, credentials, tokens, private operational data, model access keys, production payloads, or raw user data.
-- Performance findings must identify the workload, scale, allocation or synchronization mechanism, and why the changed path regresses it. Preserve correctness and matched work when comparing timings.
-- Treat timeouts, retries, cancellation, cleanup, and partial failure as part of the public behavior for networked, concurrent, or long-running work.
-
-## Sub-agent usage
-
-- Use 0 sub-agents for docs-only, formatting-only, generated-lockfile-only, or single-file typo changes.
-- Use 1-2 targeted sub-agents for a focused change that touches one risky boundary such as authentication, persistence, concurrency, accelerator code, model evaluation, or security-sensitive parsing.
-- Use 3 targeted sub-agents when a change crosses independent domains; divide ownership by domain and include one verifier focused on tests and observable behavior.
-- Use the full 6 only for genuinely large cross-cutting or security-critical changes. Do not ask every sub-agent to review the same files.
-- Sub-agents remain read-only and return path, line, severity, mechanism, impact, verification evidence, and confidence. The main reviewer must validate findings and avoid duplicate comments.
-
-## Review summary and comment style
-
-- Lead with concrete findings ordered by severity. If there are none, say so plainly and name the verification gaps or residual risks that remain.
-- Every inline finding must identify the changed-code path, the failure mechanism, the user/runtime impact, and a practical verification or fix direction.
-- Be concise and evidence-led. Ask a question only when the answer can change whether the code is correct; do not use questions to disguise speculative findings.
-- Separate confirmed defects from assumptions. Do not claim tests, hardware probes, deployments, migrations, or external checks ran unless the review evidence proves they did.
+<!-- Tool settings live in .openrabbit.yaml under reviews.tools, never in this file. -->
